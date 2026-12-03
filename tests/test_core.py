@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +24,18 @@ class CloudCoreTests(unittest.TestCase):
             "files": [],
         }
         self.assertEqual(import_backup(export_backup(state)), state)
+
+    def test_pycloud_export_uses_shared_json_format(self):
+        state = {
+            "schema_version": 1,
+            "settings": {"theme": "dark"},
+            "apps": [],
+            "files": [],
+        }
+        payload = json.loads(export_backup(state).decode("utf-8"))
+        self.assertEqual(payload["format"], "pycloud")
+        self.assertEqual(payload["format_version"], 1)
+        self.assertEqual(payload["state"], state)
 
     def test_reject_invalid_backup(self):
         with self.assertRaises(ValueError):
