@@ -1,4 +1,4 @@
-"""Safe .pycloud backup creation and restoration."""
+"""Portable JSON .pycloud backups with legacy ZIP import support."""
 
 from __future__ import annotations
 
@@ -15,22 +15,33 @@ MAX_BACKUP_BYTES = 20 * 1024 * 1024
 
 
 def export_backup(state: dict[str, Any]) -> bytes:
-    clean = validate_state(state)
-    manifest = {
+    """Create the shared JSON format used by the web app and Android APK."""
+    payload = {
         "format": "pycloud",
         "format_version": FORMAT_VERSION,
         "app_version": __version__,
+        "state": validate_state(state),
     }
-    output = io.BytesIO()
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("manifest.json", json.dumps(manifest, indent=2))
-        archive.writestr("state.json", json.dumps(clean, indent=2, ensure_ascii=False))
-    return output.getvalue()
+    return (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def import_backup(data: bytes) -> dict[str, Any]:
     if len(data) > MAX_BACKUP_BYTES:
         raise ValueError("Backup is too large (20 MB maximum).")
+
+    # Current cross-platform format: UTF-8 JSON.
+    try:
+        payload = json.loads(data.decode("utf-8"))
+        if not isinstance(payload, dict) or payload.get("format") != "pycloud":
+            raise ValueError("Unrecognized backup format.")
+        version = payload.get("format_version", payload.get("version"))
+        if version != FORMAT_VERSION:
+            raise ValueError("This .pycloud version is not supported.")
+        return validate_state(payload.get("state"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        pass
+
+    # Backward compatibility with early ZIP-based .pycloud backups.
     try:
         with zipfile.ZipFile(io.BytesIO(data), "r") as archive:
             names = set(archive.namelist())
