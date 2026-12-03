@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.View;
+import android.content.Intent;
+import android.net.Uri;
+import android.database.Cursor;
+import android.provider.DocumentsContract;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -11,9 +15,23 @@ import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import android.util.Base64;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_BACKUP_FOLDER = 2101;
+    private static final int REQUEST_IMPORT_BACKUP = 2102;
+    private static final String EXPORT_FOLDER_NAME = "PY-OS Cloud Exports";
+    private static final String BACKUP_MIME = "application/vnd.pyos-cloud+json";
     private WebView webView;
+    private String pendingBackupJson;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -51,6 +69,149 @@ public class MainActivity extends Activity {
                 return "PY-OS AI Python error: " + error.getMessage();
             }
         }
+
+        @JavascriptInterface
+        public void saveBackup(String json) {
+            pendingBackupJson = json;
+            runOnUiThread(() -> {
+                String saved = getPreferences(MODE_PRIVATE).getString("backup_tree_uri", null);
+                if (saved == null) {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
+                } else {
+                    saveBackupToFolder(Uri.parse(saved));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void pickBackup() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(intent, REQUEST_IMPORT_BACKUP);
+            });
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            pendingBackupJson = null;
+            return;
+        }
+        Uri uri = data.getData();
+        if (requestCode == REQUEST_BACKUP_FOLDER) {
+            try {
+                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(uri, flags);
+                getPreferences(MODE_PRIVATE).edit().putString("backup_tree_uri", uri.toString()).apply();
+                saveBackupToFolder(uri);
+            } catch (Exception error) {
+                showBackupError(error.getMessage());
+            }
+        } else if (requestCode == REQUEST_IMPORT_BACKUP) {
+            try {
+                int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                getContentResolver().takePersistableUriPermission(uri, flags);
+                importBackupFromUri(uri);
+            } catch (Exception error) {
+                showBackupError(error.getMessage());
+            }
+        }
+    }
+
+    private void saveBackupToFolder(Uri treeUri) {
+        String json = pendingBackupJson;
+        pendingBackupJson = null;
+        if (json == null) return;
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+            Uri folderUri = findChildFolder(treeUri, rootId, EXPORT_FOLDER_NAME);
+            if (folderUri == null) {
+                folderUri = DocumentsContract.createDocument(
+                        getContentResolver(), rootUri, DocumentsContract.Document.MIME_TYPE_DIR,
+                        EXPORT_FOLDER_NAME);
+            }
+            if (folderUri == null) throw new IllegalStateException("Could not create the export folder.");
+
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+            Uri fileUri = DocumentsContract.createDocument(
+                    getContentResolver(), folderUri, BACKUP_MIME, "py-os-backup-" + stamp + ".pycloud");
+            if (fileUri == null) throw new IllegalStateException("Could not create the backup file.");
+            try (OutputStream output = getContentResolver().openOutputStream(fileUri, "w")) {
+                if (output == null) throw new IllegalStateException("Could not open the backup file.");
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(
+                        "window.onNativeBackupSaved && window.onNativeBackupSaved()", null);
+            });
+        } catch (Exception error) {
+            showBackupError(error.getMessage());
+        }
+    }
+
+    private Uri findChildFolder(Uri treeUri, String parentId, String folderName) {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+        String[] columns = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = getContentResolver().query(children, columns, null, null, null)) {
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    String name = cursor.getString(1);
+                    String mime = cursor.getString(2);
+                    if (folderName.equals(name)
+                            && DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                        return DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(0));
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private void importBackupFromUri(Uri uri) {
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IllegalStateException("Could not open the selected backup.");
+            byte[] buffer = new byte[8192];
+            int count;
+            int total = 0;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > 20 * 1024 * 1024) throw new IllegalStateException("Backup is larger than 20 MB.");
+                output.write(buffer, 0, count);
+            }
+            String encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+            String script = "window.onNativeBackupImported && window.onNativeBackupImported("
+                    + JSONObject.quote(encoded) + ")";
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(script, null);
+            });
+        } catch (Exception error) {
+            showBackupError(error.getMessage());
+        }
+    }
+
+    private void showBackupError(String message) {
+        String safe = JSONObject.quote(message == null ? "Unknown storage error" : message);
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                    "window.onNativeBackupError && window.onNativeBackupError(" + safe + ")", null);
+        });
     }
 
     @Override public void onBackPressed() {
