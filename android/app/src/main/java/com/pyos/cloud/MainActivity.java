@@ -28,7 +28,7 @@ import android.util.Base64;
 public class MainActivity extends Activity {
     private static final int REQUEST_BACKUP_FOLDER = 2101;
     private static final int REQUEST_IMPORT_BACKUP = 2102;
-    private static final String EXPORT_FOLDER_NAME = "PY-OS Cloud Exports";
+    private static final String EXPORT_FOLDER_NAME = "Export for PY-OS Cloud";
     private static final String BACKUP_MIME = "application/vnd.pyos-cloud+json";
     private WebView webView;
     private String pendingBackupJson;
