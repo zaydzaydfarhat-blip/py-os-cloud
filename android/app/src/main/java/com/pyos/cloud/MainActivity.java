@@ -28,7 +28,7 @@ import android.util.Base64;
 public class MainActivity extends Activity {
     private static final int REQUEST_BACKUP_FOLDER = 2101;
     private static final int REQUEST_IMPORT_BACKUP = 2102;
-    private static final String EXPORT_FOLDER_NAME = "Export for PY-OS Cloud";
+    private static final String EXPORT_FOLDER_NAME = "exports for py os cloud";
     private static final String BACKUP_MIME = "application/vnd.pyos-cloud+json";
     private WebView webView;
     private String pendingBackupJson;
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
 
             String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
             Uri fileUri = DocumentsContract.createDocument(
-                    getContentResolver(), folderUri, BACKUP_MIME, "py-os-backup-" + stamp + ".pycloud");
+                    getContentResolver(), folderUri, BACKUP_MIME, "py-os-backup-" + stamp + ".pyos");
             if (fileUri == null) throw new IllegalStateException("Could not create the backup file.");
             try (OutputStream output = getContentResolver().openOutputStream(fileUri, "w")) {
                 if (output == null) throw new IllegalStateException("Could not open the backup file.");
