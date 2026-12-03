@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -72,17 +72,26 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void saveBackup(String json) {
+            if (json == null || json.isEmpty()) {
+                showBackupError("There is no backup data to export.");
+                return;
+            }
             pendingBackupJson = json;
             runOnUiThread(() -> {
-                String saved = getPreferences(MODE_PRIVATE).getString("backup_tree_uri", null);
-                if (saved == null) {
-                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                    startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
-                } else {
-                    saveBackupToFolder(Uri.parse(saved));
+                try {
+                    String saved = getPreferences(MODE_PRIVATE).getString("backup_tree_uri", null);
+                    if (saved == null) {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
+                    } else {
+                        saveBackupToFolder(Uri.parse(saved));
+                    }
+                } catch (Exception error) {
+                    pendingBackupJson = null;
+                    showBackupError(error.getMessage());
                 }
             });
         }
@@ -90,12 +99,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pickBackup() {
             runOnUiThread(() -> {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                startActivityForResult(intent, REQUEST_IMPORT_BACKUP);
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_IMPORT_BACKUP);
+                } catch (Exception error) {
+                    showBackupError(error.getMessage());
+                }
             });
         }
     }
@@ -119,8 +131,7 @@ public class MainActivity extends Activity {
             }
         } else if (requestCode == REQUEST_IMPORT_BACKUP) {
             try {
-                int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-                getContentResolver().takePersistableUriPermission(uri, flags);
+                // The selected document is read immediately, so a persistent grant is unnecessary.
                 importBackupFromUri(uri);
             } catch (Exception error) {
                 showBackupError(error.getMessage());
