@@ -1,31 +1,50 @@
 # PY-OS Cloud ☁️
 
-PY-OS Cloud is a browser-based desktop environment with an official Android APK edition.
+PY-OS Cloud is a desktop-style workspace for the web and Android. It includes a File Manager for virtual files, Notes, Calculator, Settings, Mini Games, and PY-OS AI.
 
-## Current version
+## Get the Android APK
 
-**0.5.0 — shared cloud sync and AI assistant**
+The Android build is provided as a **ZIP file containing the APK**. You must extract the ZIP first; Android cannot install the ZIP itself.
 
-The browser edition now includes:
+### Download the ZIP from GitHub
 
-- Desktop workspace with app icons.
-- Start menu and taskbar.
-- Movable, minimizable, maximizable, and closable app windows.
-- File Manager for PY-OS virtual text files.
-- Notes app with automatic saving.
-- Calculator.
-- Dark and light themes.
-- Touch-friendly controls and window dragging on Android tablets and phones.
-- Mouse support for desktop browsers.
-- Keyboard shortcuts and calculator keyboard input.
-- Shared state saved by the Python server, with browser-local fallback when offline or hosted as a static site.
-- Portable `.pycloud` backup export/import for notes, virtual files, and settings.
+1. Open the [PY-OS Cloud repository](https://github.com/zaydzaydfarhat-blip/py-os-cloud).
+2. Tap **Actions**.
+3. Open the latest successful Android build (look for a green check mark).
+4. Scroll to **Artifacts** at the bottom of the workflow run.
+5. Tap **py-os-cloud-debug-apk** to download it.
+6. The download is a ZIP file, usually saved in your **Downloads** folder.
 
-This is an early desktop build. The File Manager manages PY-OS virtual files; it does not browse or modify Android's real storage.
+You can also open the [GitHub Actions page](https://github.com/zaydzaydfarhat-blip/py-os-cloud/actions) directly.
 
-## Run on Termux, Linux, or macOS
+### Extract and install on Android
 
-Clone the repository, then run:
+1. Open your tablet or phone's **Files** app.
+2. Open **Downloads** and find `py-os-cloud-debug-apk.zip`.
+3. Tap the ZIP and choose **Extract** (or **Unzip**). If your Files app does not offer this, use its archive/extract option.
+4. Open the extracted folder.
+5. Find **app-debug.apk** and tap it.
+6. If Android asks, allow your file manager to **install unknown apps**, then return and tap the APK again.
+7. Tap **Install** and wait for it to finish.
+8. Open **PY-OS Cloud** from your apps list.
+
+**Important:** Choose the APK named `app-debug.apk` inside the extracted folder. Do not try to install the ZIP file. Only install APKs you downloaded from this project's trusted GitHub repository.
+
+## Android backup export and import
+
+- Tap **Export** to save a backup of your PY-OS Cloud data.
+- Android opens the folder picker each time, so you can choose a different destination folder for every export.
+- Choose a folder and tap **Use this folder** (the wording may differ by Android version), then confirm if Android asks for permission.
+- The backup is saved as a `.pyos` file inside an `exports for py os cloud` folder in the destination you selected.
+- To restore a backup, use **Import** and select the backup file.
+
+Keep your backup files somewhere safe. Export backups before uninstalling the app or clearing its storage.
+
+## Web version on Termux, Linux, or macOS
+
+You need Python 3.10 or newer.
+
+Clone the repository and start the app:
 
 ```sh
 git clone https://github.com/zaydzaydfarhat-blip/py-os-cloud.git
@@ -33,7 +52,7 @@ cd py-os-cloud
 python -m pyos_cloud
 ```
 
-Open this address in the browser on the same device:
+Open this address in a browser on the same device:
 
 ```text
 http://127.0.0.1:8765
@@ -41,11 +60,28 @@ http://127.0.0.1:8765
 
 Stop the server with `Ctrl+C`.
 
-## AI assistant
+Choose another local port if needed:
 
-PY-OS AI uses the OpenAI Responses API through the Python server. The API key stays on the server and is never placed in the browser or APK.
+```sh
+python -m pyos_cloud --port 9000
+```
 
-Set the key in the server environment before starting PY-OS Cloud:
+## Connect the web and Android versions
+
+1. Start the Python server on the device that will store your shared PY-OS data.
+2. In PY-OS, open **Settings**.
+3. Enter the server address under **Cloud server URL**.
+4. Use the same server address in the web version and Android app.
+
+If you do not connect to a server, each version keeps its own local data. You can use backup export/import to move data manually.
+
+The server uses localhost by default and does not include user accounts or sign-in protection. Keep it on your own device; do not expose it to the public internet or an untrusted network.
+
+## PY-OS AI
+
+The optional server AI feature uses the OpenAI API. The API key belongs on the Python server, not in the browser or APK.
+
+Set it before starting the server:
 
 ```sh
 export OPENAI_API_KEY="your-api-key"
@@ -53,48 +89,31 @@ export OPENAI_MODEL="gpt-5.5"
 python -m pyos_cloud
 ```
 
-Keep the key private. Do not paste it into the app, commit it to GitHub, or put it in the APK. API usage may incur charges, so have a parent or guardian manage the API account and spending limits. Without the server key, the desktop and offline apps still work; only AI chat is unavailable.
-
-## Connect web and Android
-
-1. Start the Python server on the device that stores your PY-OS data.
-2. In PY-OS, open **Settings** and enter the server URL under **Cloud server URL**.
-3. Use the same URL in the web edition and APK. Both editions will then read and save to the same server state.
-4. If no server is connected, each edition keeps its own local data. `.pycloud` export/import remains available for manual transfers.
-
-The server binds to localhost by default. It has no user accounts or sign-in protection yet; keep it on the same device and do not expose it to the public internet or an untrusted network.
-
-Python 3.10 or newer is recommended.
-
-Choose another local port with:
-
-```sh
-python -m pyos_cloud --port 9000
-```
+Keep the key private. API use may cost money, so ask a parent or guardian to manage the account and spending limits. Without a server API key, the other desktop features can still be used; server AI chat will not be available.
 
 ## Saved data
 
-PY-OS Cloud stores its shared state at `~/.py-os-cloud/state.json`. You can choose another folder with:
+The Python server stores shared state at:
+
+```text
+~/.py-os-cloud/state.json
+```
+
+Choose a different data folder with:
 
 ```sh
 export PYOS_CLOUD_HOME="$HOME/my-pyos-data"
 ```
 
-## Official Android app
-
-**The official PY-OS Cloud Android APK has been added.** The Android app is available in the project's GitHub Releases. It embeds the same desktop interface as the web version.
-
-GitHub Actions can build a debug APK as a workflow artifact. Version tags beginning with `v` also attach the APK to a GitHub Release.
-
-## Tests
+## Run tests
 
 ```sh
 python -m unittest discover -s tests -v
 ```
 
-## Project layout
+## Project folders
 
-- `pyos_cloud/` — shared Python core and local server.
-- `web/` — browser desktop.
-- `android/` — official Android APK project.
-- `tests/` — core tests.
+- `pyos_cloud/` — Python core and local server.
+- `web/` — browser desktop interface.
+- `android/` — Android app project.
+- `tests/` — automated tests.
