@@ -182,7 +182,14 @@ public class MainActivity extends Activity {
                         "window.onNativeBackupSaved && window.onNativeBackupSaved()", null);
             });
         } catch (Exception error) {
-            showBackupError(error.getMessage());
+            // If Android's folder permission or cached folder URI became invalid,
+            // forget it so the next Export tap can ask the user to choose a folder again.
+            getPreferences(MODE_PRIVATE).edit()
+                    .remove("backup_folder_uri")
+                    .remove("backup_tree_uri")
+                    .apply();
+            showBackupError("Export failed: " + error.getMessage()
+                    + ". Tap Export again and choose the folder.");
         }
     }
 
