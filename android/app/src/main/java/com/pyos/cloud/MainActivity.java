@@ -116,6 +116,9 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             pendingBackupJson = null;
+            if (requestCode == REQUEST_BACKUP_FOLDER) {
+                showBackupError("Export cancelled. You can press Export again.");
+            }
             return;
         }
         Uri uri = data.getData();
@@ -154,7 +157,7 @@ public class MainActivity extends Activity {
             }
             if (folderUri == null) throw new IllegalStateException("Could not create the export folder.");
 
-            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
             Uri fileUri = DocumentsContract.createDocument(
                     getContentResolver(), folderUri, BACKUP_MIME, "py-os-backup-" + stamp + ".pyos");
             if (fileUri == null) throw new IllegalStateException("Could not create the backup file.");
