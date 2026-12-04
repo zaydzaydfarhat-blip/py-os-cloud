@@ -80,16 +80,12 @@ public class MainActivity extends Activity {
             pendingBackupJson = json;
             runOnUiThread(() -> {
                 try {
-                    String saved = getPreferences(MODE_PRIVATE).getString("backup_tree_uri", null);
-                    if (saved == null) {
-                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                        startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
-                    } else {
-                        saveBackupToFolder(Uri.parse(saved));
-                    }
+                    // Always let the user choose the destination for every export.
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
                 } catch (Exception error) {
                     pendingBackupJson = null;
                     showBackupError(error.getMessage());
@@ -128,7 +124,11 @@ public class MainActivity extends Activity {
                 int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 getContentResolver().takePersistableUriPermission(uri, flags);
-                getPreferences(MODE_PRIVATE).edit().putString("backup_tree_uri", uri.toString()).apply();
+                // A newly selected destination may be different, so discard the old subfolder URI.
+                getPreferences(MODE_PRIVATE).edit()
+                        .putString("backup_tree_uri", uri.toString())
+                        .remove("backup_folder_uri")
+                        .apply();
                 saveBackupToFolder(uri);
             } catch (Exception error) {
                 showBackupError(error.getMessage());
