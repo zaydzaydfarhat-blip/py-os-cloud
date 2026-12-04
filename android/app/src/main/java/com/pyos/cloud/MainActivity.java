@@ -23,13 +23,14 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.UUID;
 import android.util.Base64;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_BACKUP_FOLDER = 2101;
     private static final int REQUEST_IMPORT_BACKUP = 2102;
     private static final String EXPORT_FOLDER_NAME = "exports for py os cloud";
-    private static final String BACKUP_MIME = "application/vnd.pyos-cloud+json";
+    private static final String BACKUP_MIME = "application/json";
     private WebView webView;
     private String pendingBackupJson;
 
@@ -149,17 +150,27 @@ public class MainActivity extends Activity {
         try {
             String rootId = DocumentsContract.getTreeDocumentId(treeUri);
             Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
-            Uri folderUri = findChildFolder(treeUri, rootId, EXPORT_FOLDER_NAME);
+            String cachedFolder = getPreferences(MODE_PRIVATE).getString("backup_folder_uri", null);
+            Uri folderUri = cachedFolder == null ? null : Uri.parse(cachedFolder);
+
+            // Reuse the exact folder URI after the first export instead of relying on
+            // a provider's child-folder search behaving consistently on every tap.
+            if (folderUri == null) {
+                folderUri = findChildFolder(treeUri, rootId, EXPORT_FOLDER_NAME);
+            }
             if (folderUri == null) {
                 folderUri = DocumentsContract.createDocument(
                         getContentResolver(), rootUri, DocumentsContract.Document.MIME_TYPE_DIR,
                         EXPORT_FOLDER_NAME);
             }
             if (folderUri == null) throw new IllegalStateException("Could not create the export folder.");
+            getPreferences(MODE_PRIVATE).edit().putString("backup_folder_uri", folderUri.toString()).apply();
 
             String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
+            String uniqueName = "py-os-backup-" + stamp + "-" +
+                    UUID.randomUUID().toString().substring(0, 8) + ".pyos";
             Uri fileUri = DocumentsContract.createDocument(
-                    getContentResolver(), folderUri, BACKUP_MIME, "py-os-backup-" + stamp + ".pyos");
+                    getContentResolver(), folderUri, BACKUP_MIME, uniqueName);
             if (fileUri == null) throw new IllegalStateException("Could not create the backup file.");
             try (OutputStream output = getContentResolver().openOutputStream(fileUri, "w")) {
                 if (output == null) throw new IllegalStateException("Could not open the backup file.");
