@@ -38,11 +38,11 @@ The repository root is now a Gradle project, so Code on the Go can open the clon
 2. Allow Gradle sync to finish.
 3. Select the **app** module.
 4. Run the **assembleDebug** build task.
-5. The APK is generated as `app/build/outputs/apk/debug/app-debug.apk` in the Gradle build output.
+5. Code on the Go stores build outputs in its private app storage on recent releases. Use its **Export** command to save the APK to a folder you can access.
 
-The app source and module build file remain in `android/app/`; the root Gradle files point Code on the Go to that existing module. The Android project uses Android Gradle Plugin 8.7.3, Chaquopy 16.1.0, and Java 17 source compatibility.
+The app source and module build file remain in `android/app/`; the root Gradle settings include that folder as the `:app` module. The project now uses Android Gradle Plugin 9.3.1 and Chaquopy 17.2.0, which support Code on the Go's current toolchain. Java source compatibility remains 17.
 
-If Code on the Go reports a Gradle/Android Gradle Plugin compatibility error, check the Gradle version selected for this project before changing the app's dependencies.
+The project has been updated for the current Code on the Go toolchain, but this change has not yet been verified by a successful build on your tablet. If sync or build still fails, share the first error shown in the Logs panel.
 
 ## Android backup export and import
 
