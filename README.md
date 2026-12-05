@@ -30,6 +30,20 @@ You can also open the [GitHub Actions page](https://github.com/zaydzaydfarhat-bl
 
 **Important:** Choose the APK named `app-debug.apk` inside the extracted folder. Do not try to install the ZIP file. Only install APKs you downloaded from this project's trusted GitHub repository.
 
+## Build the Android app in Code on the Go
+
+The repository root is now a Gradle project, so Code on the Go can open the cloned `py-os-cloud` folder directly and detect its Android app module.
+
+1. In Code on the Go, open the cloned **py-os-cloud** folder (the repository root).
+2. Allow Gradle sync to finish.
+3. Select the **app** module.
+4. Run the **assembleDebug** build task.
+5. The APK is generated as `app/build/outputs/apk/debug/app-debug.apk` in the Gradle build output.
+
+The app source and module build file remain in `android/app/`; the root Gradle files point Code on the Go to that existing module. The Android project uses Android Gradle Plugin 8.7.3, Chaquopy 16.1.0, and Java 17 source compatibility.
+
+If Code on the Go reports a Gradle/Android Gradle Plugin compatibility error, check the Gradle version selected for this project before changing the app's dependencies.
+
 ## Android backup export and import
 
 - Tap **Export** to save a backup of your PY-OS Cloud data.
@@ -115,5 +129,6 @@ python -m unittest discover -s tests -v
 
 - `pyos_cloud/` — Python core and local server.
 - `web/` — browser desktop interface.
-- `android/` — Android app project.
+- `android/` — Android app source and module.
+- `app/` — root Gradle alias for the Android app module used by mobile IDEs.
 - `tests/` — automated tests.
